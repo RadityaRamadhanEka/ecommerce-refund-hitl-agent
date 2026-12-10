@@ -54,7 +54,9 @@ ecommerce-refund-hitl-agent/
 │   ├── mock_orders.json   # 10 test orders covering boundaries, tracking, & edge cases
 │   └── return_policy.md   # Structured return & escalation policy ([POLICY-01..06])
 ├── docs/
+│   ├── assets/            # Demo GIF & screenshots directory (see DEMO_GUIDE.md)
 │   ├── ARCHITECTURE.md    # Technical design & phase decisions
+│   ├── DEMO_GUIDE.md      # 5-minute recording checklist for portfolio visuals
 │   └── LEARNING_LOG.md    # Engineering study notes per phase
 ├── notebooks/
 │   └── eval_support_agent.ipynb  # Executed quantitative evaluation & tuning notebook
@@ -65,7 +67,11 @@ ecommerce-refund-hitl-agent/
 │   ├── test_config.py     # Config, LLM factory, & dataset unit tests
 │   ├── test_evaluation.py # Evaluation runner & metrics unit tests
 │   └── test_workflow.py   # LangGraph HITL, defense-in-depth, idempotency, & restart tests
+├── .github/workflows/ci.yml  # GitHub Actions CI (pytest + topology sanity check)
+├── .dockerignore
 ├── .env.example
+├── Dockerfile
+├── pyproject.toml
 ├── requirements.txt
 └── README.md
 ```
@@ -157,4 +163,4 @@ Otherwise, `hitl_gate` routes directly to **`execute_and_reply`** (`AUTO_REFUNDE
 - [x] **Phase 2:** FastAPI REST endpoints, SQLite pending-ticket index, & API tests (`feat/fastapi-endpoints`)
 - [x] **Phase 3:** Operational HITL Console UI at `/demo` (`feat/hitl-ops-console`)
 - [x] **Phase 4:** Jupyter evaluation notebook (18 scenarios, 0.0% HITL FNR, ~3.95x latency tuning) (`feat/eval-notebook`)
-- [ ] **Phase 5:** Portfolio README, demo recording guide, Dockerfile, & GitHub Actions CI (`docs/portfolio-packaging`)
+- [x] **Phase 5:** Portfolio README, demo recording guide, Dockerfile, & GitHub Actions CI (`docs/portfolio-packaging`)
