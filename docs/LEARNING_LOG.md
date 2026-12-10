@@ -58,3 +58,26 @@ Saat diuji di Fase 1 (baik di unit test maupun *live E2E* dengan `qwen3:4b`):
 ### 4. Idempotency pada `refund_ledger`
 Di sistem nyata, tombol *Approve* bisa terklik dua kali atau request jaringan ter-retry. Karena itu `execute_mock_refund()` menyimpan catatan ke tabel SQLite `refund_ledger` dengan constraint `UNIQUE(ticket_id)` dan `UNIQUE(order_id)`. Jika `ticket_id` sama dipanggil ulang, tool mengembalikan bukti lama dengan `idempotent_replay=True` tanpa mengirim refund ganda.
 
+---
+
+## Fase 2: Layer REST API (FastAPI), `ticket_index`, & Manajemen Lifecycle
+
+### 1. Kenapa Kode Backend Dipisah 3 Lapisan?
+- **`app/main.py` (HTTP Layer):** Hanya mengurus routing endpoint, validasi payload otomatis lewat Pydantic, dan menerjemahkan error domain menjadi kode status HTTP.
+- **`app/service.py` (`SupportAgentService`):** Menghubungkan eksekusi LangGraph (`invoke`, `get_state`, `Command(resume=...)`), pencatatan `latency_ms`, dan penyimpanan metadata. Karena terpisah dari HTTP, logika ini juga bisa dipakai ulang nanti di Jupyter Notebook atau test!
+- **`app/store.py` (`ticket_index`):** Mengurus query SQLite untuk antrean tiket.
+
+### 2. Kenapa Butuh Tabel Pendamping `ticket_index` di Samping `SqliteSaver`?
+`SqliteSaver` milik LangGraph menyimpan *checkpoint* terenkode (blob) yang diindeks berdasarkan `thread_id`. Ia sangat cepat untuk mengambil state satu thread (`get_state(config)`), tetapi tidak dirancang untuk query SQL seperti *"tampilkan semua tiket yang sedang berstatus `PENDING_APPROVAL`"*.
+Dengan menambah tabel ringan `ticket_index` di database SQLite yang sama, endpoint `GET /api/v1/tickets/pending` dapat langsung melakukan query terindeks, lalu `GET /api/v1/tickets/{thread_id}` menggabungkannya dengan `snapshot.interrupts` dari LangGraph.
+
+### 3. Jebakan Umum FastAPI: Urutan Route & Status Code
+- **Urutan Route:** `/api/v1/tickets/pending` **wajib** didaftarkan sebelum `/api/v1/tickets/{thread_id}`. Jika terbalik, FastAPI akan mengira kata `"pending"` adalah nilai `{thread_id}` dan mengembalikan `404`!
+- **Semantik HTTP:**
+  - `201 Created` saat tiket baru dibuat (`POST /api/v1/tickets`),
+  - `404 Not Found` jika `thread_id` tidak ada,
+  - `409 Conflict` jika supervisor mengirim keputusan ke tiket yang sudah selesai (tidak sedang `PENDING_APPROVAL`),
+  - `422 Unprocessable Entity` otomatis dari Pydantic jika `action="adjust_amount"` dikirim tanpa `adjusted_amount > 0`.
+- **Lifespan (`@asynccontextmanager`):** Membuka koneksi SQLite saat server nyala dan memanggil `service.close()` secara bersih saat server dimatikan.
+
+
