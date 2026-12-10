@@ -2,7 +2,7 @@
 
 A production-style **LangGraph** agentic workflow with **risk-based Human-in-the-Loop (HITL)** approval gates, **FastAPI** REST endpoints, **SQLite** checkpoint persistence, and quantitative evaluation.
 
-> **Build Status:** Phase 3 complete (LangGraph HITL workflow + FastAPI REST API + Operational HITL Console at `/demo` + 22 passing tests).
+> **Build Status:** Phase 4 complete (LangGraph HITL workflow + FastAPI REST API + Operational HITL Console + 18-scenario live evaluation achieving `0.0%` HITL FNR + 25 passing tests).
 
 ---
 
@@ -63,6 +63,21 @@ A production-style **LangGraph** agentic workflow with **risk-based Human-in-the
 | `POST` | `/api/v1/tickets/{thread_id}/decision` | Resume a paused ticket (`approve`, `reject`, `adjust_amount`/`edit`) |
 | `GET` | `/api/v1/orders` | List deterministic mock orders |
 | `GET` | `/api/v1/refunds` | List executed refunds in SQLite `refund_ledger` |
+
+---
+
+## Quantitative Evaluation (`qwen3:4b` Local, 18 Scenarios)
+
+Executed live via [`notebooks/eval_support_agent.ipynb`](notebooks/eval_support_agent.ipynb) (`data/eval_summary.json`):
+
+| Metric | Measured Result | Target |
+|---|---|---|
+| Total Evaluation Scenarios | `18` | `15–20` |
+| Intent Classification Accuracy | **`100.0%`** | `>= 90%` |
+| HITL Trigger Recall | **`100.0%`** | `100%` |
+| **HITL False Negative Rate (FNR)** | **`0.0%`** (`0` missed) | **`0.0%`** |
+| End-to-End Status Exact Match | **`100.0%`** | `>= 90%` |
+| Average / Median / P95 Latency | `10,452.5 ms` / `10,668.5 ms` / `11,518.3 ms` | `~3.95x` faster vs free-text baseline |
 
 ---
 

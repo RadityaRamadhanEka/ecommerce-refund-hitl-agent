@@ -18,6 +18,8 @@ __pycache__/
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
+*.db-wal
+*.db-shm
 
 # Jupyter Notebooks
 .ipynb_checkpoints/
