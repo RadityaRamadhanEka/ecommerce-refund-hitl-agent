@@ -15,15 +15,15 @@ from app.graph.workflow import (
     create_sqlite_checkpointer,
     get_mermaid_diagram,
 )
-from app.schemas import TriageOutput
+from app.schemas import DraftReplyOutput, TriageOutput
 
 
 class _FakeStructuredRunner:
-    def __init__(self, triage: TriageOutput) -> None:
-        self._triage = triage
+    def __init__(self, result: Any) -> None:
+        self._result = result
 
-    def invoke(self, _messages: Any) -> TriageOutput:
-        return self._triage
+    def invoke(self, _messages: Any) -> Any:
+        return self._result
 
 
 class FakeSupportLLM:
@@ -33,7 +33,9 @@ class FakeSupportLLM:
         self._triage = triage
         self._draft = draft
 
-    def with_structured_output(self, _schema: Any) -> _FakeStructuredRunner:
+    def with_structured_output(self, schema: Any) -> _FakeStructuredRunner:
+        if schema is DraftReplyOutput:
+            return _FakeStructuredRunner(DraftReplyOutput(draft_response=self._draft))
         return _FakeStructuredRunner(self._triage)
 
     def invoke(self, _messages: Any) -> AIMessage:

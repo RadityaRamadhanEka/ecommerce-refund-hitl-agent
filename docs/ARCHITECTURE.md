@@ -36,6 +36,7 @@ ecommerce-refund-hitl-agent/
 │   ├── __init__.py
 │   ├── config.py          # Typed settings & dual-provider LLM factory (Ollama / Gemini)
 │   ├── data_loader.py     # Deterministic loaders for mock orders & return policy
+│   ├── evaluation.py      # 18-scenario evaluation runner, metrics, & artifact writer
 │   ├── main.py            # FastAPI application, lifespan, & REST endpoints
 │   ├── schemas.py         # Pydantic v2 models (Triage, HITL Decision, REST DTOs)
 │   ├── service.py         # SupportAgentService orchestrating graph & SQLite index
@@ -47,17 +48,22 @@ ecommerce-refund-hitl-agent/
 │       ├── nodes.py       # 4 LangGraph nodes + hitl_gate conditional router
 │       └── workflow.py    # StateGraph assembly, SqliteSaver checkpointer, & Mermaid export
 ├── data/
+│   ├── eval_results.csv   # Saved per-scenario evaluation outputs
+│   ├── eval_scenarios.json# 18 labeled evaluation scenarios across 6 categories
+│   ├── eval_summary.json  # Summary KPI metrics JSON
 │   ├── mock_orders.json   # 10 test orders covering boundaries, tracking, & edge cases
 │   └── return_policy.md   # Structured return & escalation policy ([POLICY-01..06])
 ├── docs/
 │   ├── ARCHITECTURE.md    # Technical design & phase decisions
 │   └── LEARNING_LOG.md    # Engineering study notes per phase
-├── notebooks/             # Quantitative evaluation & tuning notebooks (Phase 4)
+├── notebooks/
+│   └── eval_support_agent.ipynb  # Executed quantitative evaluation & tuning notebook
 ├── ollama/
 │   └── Modelfile          # Tuned local qwen3:4b configuration
 ├── tests/
 │   ├── test_api.py        # FastAPI integration tests (404/409/422, HITL, persistence)
 │   ├── test_config.py     # Config, LLM factory, & dataset unit tests
+│   ├── test_evaluation.py # Evaluation runner & metrics unit tests
 │   └── test_workflow.py   # LangGraph HITL, defense-in-depth, idempotency, & restart tests
 ├── .env.example
 ├── requirements.txt
@@ -137,11 +143,18 @@ Otherwise, `hitl_gate` routes directly to **`execute_and_reply`** (`AUTO_REFUNDE
 
 ---
 
-## 7. Phase Roadmap
+## 7. Phase 4 Design Decisions (Evaluation & Qwen3 Latency Tuning)
+
+- **Grammar-Constrained Drafting (`DraftReplyOutput`):** Switching `action_planner` from free-text `llm.invoke()` (baseline mean `41,279.6 ms` across Phase 1/2 runs due to Qwen3 reasoning tokens) to `with_structured_output(DraftReplyOutput)` cut end-to-end average latency to **`10,452.5 ms`** (~`3.95x` speedup) on local RTX 3050 6GB (`qwen3:4b`).
+- **18-Scenario Quantitative Evaluation (`notebooks/eval_support_agent.ipynb`):** Achieved **`100.0%` Intent Accuracy**, **`100.0%` HITL Recall**, **`0.0%` HITL False Negative Rate** (`0` missed high-risk/injection tickets), and **`100.0%` End-to-End Status Exact Match**.
+
+---
+
+## 8. Phase Roadmap
 
 - [x] **Phase 0:** Repo bootstrap, Python 3.12 env, dual-provider LLM factory, Ollama Modelfile, & mock datasets
 - [x] **Phase 1:** LangGraph `TicketState`, 4 nodes, `interrupt()` + `Command(resume=...)`, `SqliteSaver`, & idempotency (`feat/langgraph-workflow`)
 - [x] **Phase 2:** FastAPI REST endpoints, SQLite pending-ticket index, & API tests (`feat/fastapi-endpoints`)
 - [x] **Phase 3:** Operational HITL Console UI at `/demo` (`feat/hitl-ops-console`)
-- [ ] **Phase 4:** Jupyter evaluation notebook (18–20 scenarios, 0% HITL FNR target) (`feat/eval-notebook`)
+- [x] **Phase 4:** Jupyter evaluation notebook (18 scenarios, 0.0% HITL FNR, ~3.95x latency tuning) (`feat/eval-notebook`)
 - [ ] **Phase 5:** Portfolio README, demo recording guide, Dockerfile, & GitHub Actions CI (`docs/portfolio-packaging`)

@@ -57,6 +57,17 @@ class TriageOutput(BaseModel):
     )
 
 
+class DraftReplyOutput(BaseModel):
+    """Structured customer-facing reply to bypass Qwen3 free-text thinking overhead."""
+
+    draft_response: str = Field(
+        description=(
+            "Polite, concise Indonesian customer support reply (2-3 sentences, "
+            "plain text, no emojis, no markdown headings)."
+        )
+    )
+
+
 class HumanDecision(BaseModel):
     """Validated supervisor decision sent via `Command(resume=...)`."""
 

@@ -10,16 +10,16 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from app.main import create_app
-from app.schemas import TriageOutput
+from app.schemas import DraftReplyOutput, TriageOutput
 from app.service import SupportAgentService
 
 
 class _StubStructuredRunner:
-    def __init__(self, triage: TriageOutput) -> None:
-        self._triage = triage
+    def __init__(self, result: Any) -> None:
+        self._result = result
 
-    def invoke(self, _messages: Any) -> TriageOutput:
-        return self._triage
+    def invoke(self, _messages: Any) -> Any:
+        return self._result
 
 
 class _StubLLM:
@@ -27,7 +27,9 @@ class _StubLLM:
         self._triage = triage
         self._draft = draft
 
-    def with_structured_output(self, _schema: Any) -> _StubStructuredRunner:
+    def with_structured_output(self, schema: Any) -> _StubStructuredRunner:
+        if schema is DraftReplyOutput:
+            return _StubStructuredRunner(DraftReplyOutput(draft_response=self._draft))
         return _StubStructuredRunner(self._triage)
 
     def invoke(self, _messages: Any) -> AIMessage:

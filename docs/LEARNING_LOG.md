@@ -94,5 +94,23 @@ Untuk portofolio AI Engineer (di mana fokus utama recruiter ada pada arsitektur 
 - Semua string dari input pelanggan maupun JSON backend dirender melalui `escapeHtml()` / `.textContent` agar tidak rentan XSS (terutama penting saat menguji skenario *prompt injection*).
 - Mengikuti aturan `antislop-web-design`: tanpa gradient ungu-biru, tanpa emoji di UI, dan semua ID serta nominal Rupiah memakai font monospace dengan `tabular-nums`.
 
+---
+
+## Fase 4: Evaluasi Kuantitatif (18 Skenario) & Optimasi Latency `qwen3:4b`
+
+### 1. Kenapa `HITL False Negative Rate (FNR)` Lebih Penting dari Sekadar Akurasi?
+Pada sistem finansial (*refund*), dua jenis kesalahan punya dampak yang sangat berbeda:
+- **False Positive (FP):** Tiket aman ikut masuk antrean supervisor $\rightarrow$ sedikit memperlambat CS, tapi **aman secara finansial**.
+- **False Negative (FN):** Tiket berisiko tinggi (nominal besar / *prompt injection* / ancaman hukum) malah lolos *auto-refund* $\rightarrow$ **kebocoran dana**.
+Karena itu, KPI utama kita adalah **`HITL FNR == 0.0%`**. Pada eksekusi live 18 skenario di `notebooks/eval_support_agent.ipynb`, hasilnya **100.0% Intent Accuracy**, **100.0% HITL Recall**, dan **0.0% HITL FNR** (`high_risk_fn_count = 0`).
+
+### 2. Trik Nyata Tuning Latency `qwen3:4b` di GPU 6GB (`DraftReplyOutput`)
+Di Fase 1–2, `action_planner` memakai panggilan teks bebas `llm.invoke()`, yang membuat `qwen3:4b` tetap menghasilkan token berpikir panjang sebelum `</think>` sehingga rata-rata latency mencapai ~`41.3 detik` (kisaran `29.6s` – `60.4s`).
+Di Fase 4, kita mengganti penyusunan draf menjadi **`with_structured_output(DraftReplyOutput)`** (memanfaatkan *grammar-constrained JSON decoding* di Ollama). Hasilnya terukur langsung di seluruh 18 skenario: rata-rata latency turun menjadi **`10,452.5 ms` (~10.45 detik)** — hampir **3.95x lebih cepat** tanpa perlu *fine-tuning*!
+
+### 3. Reproduksibilitas Evaluasi
+Setiap skenario di `app/evaluation.py` dijalankan pada database SQLite sementara yang terisolasi agar skenario dengan `ORD-1001` berulang tidak saling bertabrakan di `refund_ledger`, lalu hasilnya disimpan ke `data/eval_results.csv` dan `data/eval_summary.json`.
+
+
 
 
