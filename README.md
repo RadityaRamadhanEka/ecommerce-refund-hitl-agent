@@ -71,13 +71,16 @@ Executed live across **18 labeled scenarios** (`FAQ`, `TRACKING`, `AUTO_REFUND`,
 
 ## Visual Demo & Screenshots
 
-Follow [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) to capture and embed your local recording/screenshots into `docs/assets/`:
+### End-to-End HITL Workflow Demo (`/demo` with Live `qwen3:4b`)
+Shows `Auto-Refund (Rp 35k)` bypassing approval, `HITL High-Value (Rp 320k)` pausing at `human_approval` and resuming via `Adjust Amount (Rp 150k)`, and `Prompt Injection` blocked & rejected:
 
-<!-- Uncomment after saving your captures into docs/assets/
 ![Operational HITL Console Demo](docs/assets/demo-hitl.gif)
+
+### Supervisor HITL Pause & Prompt-Injection Guardrail
 ![Supervisor Approval Desk Screenshot](docs/assets/ops-console.png)
+
+### FastAPI REST Endpoints (`/docs`)
 ![FastAPI Swagger UI](docs/assets/swagger-ui.png)
--->
 
 ---
 
