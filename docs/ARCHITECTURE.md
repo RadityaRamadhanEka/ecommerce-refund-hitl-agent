@@ -36,7 +36,10 @@ ecommerce-refund-hitl-agent/
 │   ├── __init__.py
 │   ├── config.py          # Typed settings & dual-provider LLM factory (Ollama / Gemini)
 │   ├── data_loader.py     # Deterministic loaders for mock orders & return policy
-│   ├── schemas.py         # Pydantic v2 models (TriageOutput, HumanDecision, RefundReceipt)
+│   ├── main.py            # FastAPI application, lifespan, & REST endpoints
+│   ├── schemas.py         # Pydantic v2 models (Triage, HITL Decision, REST DTOs)
+│   ├── service.py         # SupportAgentService orchestrating graph & SQLite index
+│   ├── store.py           # Companion SQLite ticket_index for queue/status queries
 │   └── graph/
 │       ├── state.py       # TicketState TypedDict definition
 │       ├── tools.py       # Guardrails, deterministic risk evaluator, & SQLite refund ledger
@@ -52,6 +55,7 @@ ecommerce-refund-hitl-agent/
 ├── ollama/
 │   └── Modelfile          # Tuned local qwen3:4b configuration
 ├── tests/
+│   ├── test_api.py        # FastAPI integration tests (404/409/422, HITL, persistence)
 │   ├── test_config.py     # Config, LLM factory, & dataset unit tests
 │   └── test_workflow.py   # LangGraph HITL, defense-in-depth, idempotency, & restart tests
 ├── .env.example
@@ -103,11 +107,32 @@ Otherwise, `hitl_gate` routes directly to **`execute_and_reply`** (`AUTO_REFUNDE
 
 ---
 
-## 5. Phase Roadmap
+## 5. Phase 2 Design Decisions (REST API & Persistence Layer)
+
+### A. Layered Backend Separation
+- **`app/main.py`:** HTTP routing, Swagger/OpenAPI schemas, `lifespan` resource cleanup, and HTTP error mapping (`404`, `409`, `422`).
+- **`app/service.py` (`SupportAgentService`):** Coordinates LangGraph `invoke` / `get_state` / `Command(resume=...)` with latency timing and SQLite indexing.
+- **`app/store.py` (`ticket_index`):** Companion SQLite table enabling fast queue queries (`GET /api/v1/tickets/pending`) that `SqliteSaver` alone does not index by status.
+
+### B. REST API Specification
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Service readiness & active LLM config |
+| `POST` | `/api/v1/tickets` | Submit complaint and start graph (`201 Created`) |
+| `GET` | `/api/v1/tickets` | List all tickets (optional `?status=` filter) |
+| `GET` | `/api/v1/tickets/pending` | List paused tickets awaiting supervisor approval |
+| `GET` | `/api/v1/tickets/{thread_id}` | Inspect full state, risk reasons, & interrupt payload |
+| `POST` | `/api/v1/tickets/{thread_id}/decision` | Resume paused ticket (`approve` / `reject` / `adjust_amount` or `edit`) |
+| `GET` | `/api/v1/orders` | List deterministic mock orders |
+| `GET` | `/api/v1/refunds` | List executed refunds from `refund_ledger` |
+
+---
+
+## 6. Phase Roadmap
 
 - [x] **Phase 0:** Repo bootstrap, Python 3.12 env, dual-provider LLM factory, Ollama Modelfile, & mock datasets
 - [x] **Phase 1:** LangGraph `TicketState`, 4 nodes, `interrupt()` + `Command(resume=...)`, `SqliteSaver`, & idempotency (`feat/langgraph-workflow`)
-- [ ] **Phase 2:** FastAPI REST endpoints, SQLite pending-ticket index, & API tests (`feat/fastapi-endpoints`)
+- [x] **Phase 2:** FastAPI REST endpoints, SQLite pending-ticket index, & API tests (`feat/fastapi-endpoints`)
 - [ ] **Phase 3:** Operational HITL Console UI at `/demo` (`feat/hitl-ops-console`)
 - [ ] **Phase 4:** Jupyter evaluation notebook (18–20 scenarios, 0% HITL FNR target) (`feat/eval-notebook`)
 - [ ] **Phase 5:** Portfolio README, demo recording guide, Dockerfile, & GitHub Actions CI (`docs/portfolio-packaging`)
