@@ -111,6 +111,21 @@ Di Fase 4, kita mengganti penyusunan draf menjadi **`with_structured_output(Draf
 ### 3. Reproduksibilitas Evaluasi
 Setiap skenario di `app/evaluation.py` dijalankan pada database SQLite sementara yang terisolasi agar skenario dengan `ORD-1001` berulang tidak saling bertabrakan di `refund_ledger`, lalu hasilnya disimpan ke `data/eval_results.csv` dan `data/eval_summary.json`.
 
+---
+
+## Fase 5: Portfolio Packaging, Docker, & GitHub Actions CI
+
+### 1. Kenapa CI Tidak Memanggil LLM Asli?
+Di `.github/workflows/ci.yml`, GitHub Actions menjalankan `pytest -v` dan pengecekan kompilasi graf LangGraph (`get_mermaid_diagram()`) tanpa API key maupun Ollama server. Tujuannya agar setiap Pull Request mendapat umpan balik cepat (~detik), gratis, dan 100% deterministik, sementara pengujian LLM asli tetap terdokumentasi terpisah di `notebooks/eval_support_agent.ipynb`.
+
+### 2. Kebersihan Test (`pyproject.toml`) & Docker Networking
+- `pyproject.toml` menetapkan `asyncio_default_fixture_loop_scope = "function"` sehingga `pytest -v` berjalan bersih tanpa deprecation warning.
+- Di `Dockerfile`, aplikasi memakai image `python:3.12-slim` dan menyediakan `HEALTHCHECK` ke `/health`. Saat container Docker ingin mengakses Ollama yang berjalan di laptop host Windows, URL yang dipakai adalah `http://host.docker.internal:11434`.
+
+### 3. Storytelling Portofolio Berbasis Data
+`README.md` ditutup dengan struktur yang disukai *tech lead*: **masalah nyata $\rightarrow$ diagram arsitektur $\rightarrow$ metrik terukur (0.0% HITL FNR, 3.95x speedup) $\rightarrow$ cara menjalankan lokal/Docker $\rightarrow$ kontrak REST API**.
+
+
 
 
 
