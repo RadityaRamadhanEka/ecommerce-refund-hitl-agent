@@ -8,17 +8,22 @@
 
 This service automates e-commerce customer support triage (`FAQ`, `TRACKING`, `REFUND`) using **LangGraph** while enforcing a **risk-based Human-in-the-Loop (HITL) approval gate** before executing financial refunds.
 
-### Planned LangGraph Execution Flow (Implemented in Phase 1)
+### Compiled LangGraph Execution Flow (`get_mermaid_diagram()`)
 
 ```mermaid
-flowchart LR
-    START([Customer Ticket]) --> N1[classify_and_retrieve]
-    N1 --> N2[action_planner]
-    N2 --> GATE{hitl_gate}
-    GATE -- "FAQ / TRACKING / Refund <= Rp50k & Low Risk" --> N4[execute_and_reply]
-    GATE -- "Refund > Rp50k / Sensitive / Injection" --> PAUSE([interrupt: Supervisor Review])
-    PAUSE -- "Command(resume=decision)" --> N4
-    N4 --> END([Final Response & Audit])
+graph TD;
+	__start__([__start__])
+	classify_and_retrieve(classify_and_retrieve)
+	action_planner(action_planner)
+	human_approval(human_approval)
+	execute_and_reply(execute_and_reply)
+	__end__([__end__])
+	__start__ --> classify_and_retrieve;
+	classify_and_retrieve --> action_planner;
+	action_planner -.-> execute_and_reply;
+	action_planner -.-> human_approval;
+	human_approval --> execute_and_reply;
+	execute_and_reply --> __end__;
 ```
 
 ---
@@ -31,7 +36,12 @@ ecommerce-refund-hitl-agent/
 │   ├── __init__.py
 │   ├── config.py          # Typed settings & dual-provider LLM factory (Ollama / Gemini)
 │   ├── data_loader.py     # Deterministic loaders for mock orders & return policy
-│   └── graph/             # LangGraph State, Nodes, Tools, Workflow (Phase 1)
+│   ├── schemas.py         # Pydantic v2 models (TriageOutput, HumanDecision, RefundReceipt)
+│   └── graph/
+│       ├── state.py       # TicketState TypedDict definition
+│       ├── tools.py       # Guardrails, deterministic risk evaluator, & SQLite refund ledger
+│       ├── nodes.py       # 4 LangGraph nodes + hitl_gate conditional router
+│       └── workflow.py    # StateGraph assembly, SqliteSaver checkpointer, & Mermaid export
 ├── data/
 │   ├── mock_orders.json   # 10 test orders covering boundaries, tracking, & edge cases
 │   └── return_policy.md   # Structured return & escalation policy ([POLICY-01..06])
@@ -42,7 +52,8 @@ ecommerce-refund-hitl-agent/
 ├── ollama/
 │   └── Modelfile          # Tuned local qwen3:4b configuration
 ├── tests/
-│   └── test_config.py     # Deterministic unit tests (mocked / zero network)
+│   ├── test_config.py     # Config, LLM factory, & dataset unit tests
+│   └── test_workflow.py   # LangGraph HITL, defense-in-depth, idempotency, & restart tests
 ├── .env.example
 ├── requirements.txt
 └── README.md
@@ -63,10 +74,39 @@ ecommerce-refund-hitl-agent/
 
 ---
 
-## 4. Phase Roadmap
+## 4. Phase 1 Design Decisions (LangGraph HITL Core)
+
+### A. `TicketState` Contract (`app/graph/state.py`)
+| Field | Producer Node | Purpose |
+|---|---|---|
+| `ticket_id`, `customer_message` | Caller | Initial ticket identifier and untrusted customer message |
+| `order_id`, `order_data`, `retrieved_policy` | `classify_and_retrieve` | Verified order record from JSON DB + relevant policy sections |
+| `category`, `claimed_refund_amount` | `classify_and_retrieve` | Structured triage intent + regex-assisted amount extraction |
+| `prompt_injection_detected`, `sensitive_complaint_detected` | `classify_and_retrieve` | Union of LLM classification + deterministic regex guardrails |
+| `refund_amount`, `risk_level`, `risk_reasons`, `requires_hitl`, `policy_eligible`, `policy_decline_reason`, `draft_response` | `action_planner` | Deterministic risk & policy evaluation + drafted customer reply |
+| `human_decision` | `human_approval` | Validated `HumanDecision` returned via `Command(resume=...)` |
+| `refund_receipt`, `final_status`, `final_response`, `node_trace` | `execute_and_reply` | Idempotent refund ledger receipt, status, reply, and execution trace |
+
+### B. Deterministic `hitl_gate` Matrix
+`hitl_gate` routes to **`human_approval`** (triggering `interrupt()`) whenever ANY of these hold:
+1. `prompt_injection_detected == True` (`HIGH` risk)
+2. `sensitive_complaint_detected == True` (`HIGH` risk)
+3. `category == "REFUND"` and `order_data is None` (`MEDIUM` risk — unverified order)
+4. `category == "REFUND"` and `claimed_refund_amount != verified_amount` (`HIGH` risk)
+5. `category == "REFUND"` and `policy_eligible` and `verified_amount > 50000` (`HIGH` risk)
+
+Otherwise, `hitl_gate` routes directly to **`execute_and_reply`** (`AUTO_REFUNDED`, `POLICY_DECLINED`, or `AUTO_RESOLVED`).
+
+### C. Defense-in-Depth & Idempotent Ledger
+- Even if an LLM is misled by prompt injection (e.g., classifying an attack as `FAQ` with `is_prompt_injection=False`), deterministic heuristics + DB verification in `classify_and_retrieve` and `action_planner` force `category = "REFUND"`, `requires_hitl = True`, and preserve the true DB `amount_idr`.
+- `execute_mock_refund()` stores every executed refund in SQLite table `refund_ledger` (`ticket_id UNIQUE`, `order_id UNIQUE`), returning an idempotent replay receipt instead of double-refunding on duplicate resumes.
+
+---
+
+## 5. Phase Roadmap
 
 - [x] **Phase 0:** Repo bootstrap, Python 3.12 env, dual-provider LLM factory, Ollama Modelfile, & mock datasets
-- [ ] **Phase 1:** LangGraph `TicketState`, 4 nodes, `interrupt()` + `Command(resume=...)`, `SqliteSaver`, & idempotency (`feat/langgraph-workflow`)
+- [x] **Phase 1:** LangGraph `TicketState`, 4 nodes, `interrupt()` + `Command(resume=...)`, `SqliteSaver`, & idempotency (`feat/langgraph-workflow`)
 - [ ] **Phase 2:** FastAPI REST endpoints, SQLite pending-ticket index, & API tests (`feat/fastapi-endpoints`)
 - [ ] **Phase 3:** Operational HITL Console UI at `/demo` (`feat/hitl-ops-console`)
 - [ ] **Phase 4:** Jupyter evaluation notebook (18–20 scenarios, 0% HITL FNR target) (`feat/eval-notebook`)
