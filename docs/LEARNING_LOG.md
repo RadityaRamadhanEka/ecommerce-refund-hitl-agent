@@ -80,4 +80,19 @@ Dengan menambah tabel ringan `ticket_index` di database SQLite yang sama, endpoi
   - `422 Unprocessable Entity` otomatis dari Pydantic jika `action="adjust_amount"` dikirim tanpa `adjusted_amount > 0`.
 - **Lifespan (`@asynccontextmanager`):** Membuka koneksi SQLite saat server nyala dan memanggil `service.close()` secara bersih saat server dimatikan.
 
+---
+
+## Fase 3: Operational HITL Console (`/demo`) Tanpa AI Slop
+
+### 1. Kenapa Static HTML/CSS/JS dari FastAPI, Bukan React Terpisah?
+Untuk portofolio AI Engineer (di mana fokus utama recruiter ada pada arsitektur LangGraph, safety guardrail, API, dan evaluasi), melayani UI ringan langsung dari FastAPI (`/demo` + `/static`) punya 3 keunggulan besar:
+1. **Zero Build Friction:** Siapa pun yang meng-clone repo cukup menjalankan `uvicorn app.main:app --reload` dan langsung bisa mencoba demo visual tanpa `npm install`.
+2. **Same-Origin:** Frontend langsung memanggil `/api/v1/tickets`, `/api/v1/tickets/pending`, dan `/decision` di origin yang sama.
+3. **Fokus pada Observabilitas Agent:** UI dirancang sebagai *operational console*—menampilkan stepper node LangGraph (`classify_and_retrieve` $\rightarrow$ `action_planner` $\rightarrow$ `human_approval` $\rightarrow$ `execute_and_reply`), perbandingan *DB Verified Amount vs Customer Claim*, alasan risiko, serta tombol aksi supervisor (`Approve`, `Adjust Amount`, `Reject`).
+
+### 2. Keamanan DOM & Disiplin Anti-Slop
+- Semua string dari input pelanggan maupun JSON backend dirender melalui `escapeHtml()` / `.textContent` agar tidak rentan XSS (terutama penting saat menguji skenario *prompt injection*).
+- Mengikuti aturan `antislop-web-design`: tanpa gradient ungu-biru, tanpa emoji di UI, dan semua ID serta nominal Rupiah memakai font monospace dengan `tabular-nums`.
+
+
 

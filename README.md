@@ -2,7 +2,7 @@
 
 A production-style **LangGraph** agentic workflow with **risk-based Human-in-the-Loop (HITL)** approval gates, **FastAPI** REST endpoints, **SQLite** checkpoint persistence, and quantitative evaluation.
 
-> **Build Status:** Phase 2 complete (LangGraph HITL workflow + FastAPI REST API + SQLite `ticket_index` persistence + 21 passing tests).
+> **Build Status:** Phase 3 complete (LangGraph HITL workflow + FastAPI REST API + Operational HITL Console at `/demo` + 22 passing tests).
 
 ---
 
@@ -37,11 +37,12 @@ A production-style **LangGraph** agentic workflow with **risk-based Human-in-the
      and set `OLLAMA_MODEL=ecommerce-support-qwen3` in `.env`.
    - Or switch to **Google Gemini** by setting `LLM_PROVIDER=gemini` and providing `GOOGLE_API_KEY` in `.env`.
 
-3. **Run the FastAPI server**
+3. **Run the FastAPI server & Operational Console**
    ```powershell
    uvicorn app.main:app --reload
    ```
-   Open interactive Swagger UI at `http://127.0.0.1:8000/docs`.
+   - Open the **Operational HITL Console** at `http://127.0.0.1:8000/demo`
+   - Open interactive **Swagger UI** at `http://127.0.0.1:8000/docs`
 
 4. **Run unit & API integration tests**
    ```powershell
