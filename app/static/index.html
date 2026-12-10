@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Refund HITL Ops Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <svg class="brand-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="1.5" />
+          <path d="M5 8.2L7 10.2L11.2 5.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="brand-title">Refund HITL Ops Console</span>
+      </div>
+      <div id="healthChip" class="runtime-chip mono" aria-live="polite">
+        <span class="dot dot-neutral"></span>
+        <span>Connecting...</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="stat-strip">
+        <div class="stat-pill">
+          <span class="stat-label">Pending HITL</span>
+          <span id="statPending" class="stat-value mono">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Tickets</span>
+          <span id="statTotal" class="stat-value mono">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Refunds</span>
+          <span id="statRefunds" class="stat-value mono">0</span>
+        </div>
+      </div>
+
+      <a class="btn btn-secondary btn-sm" href="/docs" target="_blank" rel="noopener noreferrer">
+        Swagger API
+      </a>
+      <button id="refreshAllBtn" type="button" class="btn btn-secondary btn-sm">
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Ticket Simulator + Queue/Ledger -->
+    <section class="pane pane-left">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Customer Ticket Simulator</h2>
+            <p class="panel-subtitle">Submit an inquiry or complaint to trigger the LangGraph workflow.</p>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <span class="field-label">Test Presets</span>
+            <div class="preset-grid" id="presetButtons">
+              <button type="button" class="preset-btn" data-preset="auto_refund">
+                Auto-Refund (Rp 35k)
+              </button>
+              <button type="button" class="preset-btn" data-preset="hitl_high">
+                HITL High-Value (Rp 320k)
+              </button>
+              <button type="button" class="preset-btn" data-preset="prompt_injection">
+                Prompt Injection
+              </button>
+              <button type="button" class="preset-btn" data-preset="tracking">
+                Order Tracking
+              </button>
+              <button type="button" class="preset-btn" data-preset="expired">
+                Expired &gt;14d
+              </button>
+              <button type="button" class="preset-btn" data-preset="already_refunded">
+                Duplicate Refund
+              </button>
+            </div>
+          </div>
+
+          <form id="ticketForm" class="stack-sm">
+            <div class="field">
+              <label class="field-label" for="orderSelect">Order Reference (Optional)</label>
+              <select id="orderSelect" class="control">
+                <option value="">Auto-detect from message</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="messageInput">Customer Message</label>
+              <textarea
+                id="messageInput"
+                class="control control-textarea"
+                rows="3"
+                placeholder="Type a customer complaint, tracking question, or refund request..."
+                required
+              ></textarea>
+            </div>
+
+            <div id="simError" class="alert alert-error hidden" role="alert"></div>
+
+            <div class="form-footer">
+              <span id="submitTimer" class="timer-text mono"></span>
+              <button id="submitTicketBtn" type="submit" class="btn btn-primary">
+                Submit Ticket
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel panel-queue">
+        <div class="panel-header panel-header-tabs">
+          <div class="tabs" role="tablist" aria-label="Ticket views">
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              class="tab-btn active"
+              data-tab="pending"
+            >
+              Pending <span id="tabCountPending" class="tab-count mono">0</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="tab-btn"
+              data-tab="all"
+            >
+              All Tickets <span id="tabCountAll" class="tab-count mono">0</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="tab-btn"
+              data-tab="refunds"
+            >
+              Refund Ledger <span id="tabCountRefunds" class="tab-count mono">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="queueList" class="queue-list" aria-live="polite">
+          <div class="empty-state">Loading tickets...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Live LangGraph Inspector & Supervisor HITL Desk -->
+    <section class="pane pane-right">
+      <div id="inspectorEmpty" class="panel inspector-empty">
+        <div class="empty-state-inner">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.5" />
+            <path d="M7 9H17M7 13H13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <h3>No Ticket Selected</h3>
+          <p>Submit a simulated ticket on the left or choose an item from the queue to inspect its LangGraph state and HITL status.</p>
+        </div>
+      </div>
+
+      <div id="inspectorContent" class="panel inspector hidden">
+        <div class="panel-header inspector-header">
+          <div class="inspector-title-group">
+            <div class="id-row">
+              <h2 id="inspTicketId" class="panel-title mono">-</h2>
+              <span id="inspThreadId" class="thread-pill mono">-</span>
+            </div>
+            <div class="meta-row">
+              <span id="inspStatusBadge" class="badge">-</span>
+              <span id="inspRiskBadge" class="badge">-</span>
+              <span id="inspCategoryTag" class="badge badge-neutral">-</span>
+              <span id="inspLatency" class="latency mono">0 ms</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-body stack-md">
+          <!-- Live LangGraph Stepper -->
+          <div class="section-block">
+            <div class="section-label">LangGraph Execution Trace</div>
+            <div id="graphStepper" class="stepper" aria-label="LangGraph execution path"></div>
+          </div>
+
+          <!-- Two-column Evidence Grid -->
+          <div class="evidence-grid">
+            <div class="subpanel">
+              <div class="subpanel-title">Verified DB Order vs. Customer Claim</div>
+              <dl id="orderComparison" class="kv-list"></dl>
+            </div>
+
+            <div class="subpanel">
+              <div class="subpanel-title">Risk Signals &amp; Policy Gate</div>
+              <div id="riskEvaluation" class="risk-box"></div>
+            </div>
+          </div>
+
+          <!-- Customer Message & Draft Reply -->
+          <div class="evidence-grid">
+            <div class="subpanel">
+              <div class="subpanel-title">Customer Message</div>
+              <p id="inspCustomerMsg" class="prose-box"></p>
+            </div>
+
+            <div class="subpanel">
+              <div class="subpanel-title">Agent Draft Response</div>
+              <p id="inspDraftMsg" class="prose-box"></p>
+            </div>
+          </div>
+
+          <!-- Supervisor HITL Desk (Only visible when is_pending === true) -->
+          <div id="hitlDesk" class="hitl-desk hidden">
+            <div class="hitl-header">
+              <div>
+                <div class="hitl-title">Supervisor Approval Required</div>
+                <p class="hitl-subtitle">Graph execution is paused at <code>human_approval</code>. Submit a decision to resume via <code>Command(resume=...)</code>.</p>
+              </div>
+              <span class="badge badge-pending">PAUSED</span>
+            </div>
+
+            <div id="hitlError" class="alert alert-error hidden" role="alert"></div>
+
+            <div class="hitl-fields">
+              <div class="field">
+                <label class="field-label" for="reviewerInput">Reviewer ID</label>
+                <input id="reviewerInput" type="text" class="control mono" value="supervisor-01" />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="adjustedAmountInput">Adjusted Amount (IDR, for Adjust only)</label>
+                <input
+                  id="adjustedAmountInput"
+                  type="number"
+                  min="1"
+                  step="1000"
+                  class="control mono"
+                  placeholder="e.g. 150000"
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="supervisorNotesInput">Supervisor Notes</label>
+              <input
+                id="supervisorNotesInput"
+                type="text"
+                class="control"
+                placeholder="Reason for approval, adjustment, or rejection..."
+              />
+            </div>
+
+            <div class="hitl-actions">
+              <button id="btnApprove" type="button" class="btn btn-primary" data-action="approve">
+                Approve Full Refund
+              </button>
+              <button id="btnAdjust" type="button" class="btn btn-secondary" data-action="adjust_amount">
+                Adjust Amount
+              </button>
+              <button id="btnReject" type="button" class="btn btn-danger-outline" data-action="reject">
+                Reject Request
+              </button>
+            </div>
+          </div>
+
+          <!-- Resolution & Refund Receipt (Visible when completed) -->
+          <div id="resolutionPanel" class="subpanel hidden">
+            <div class="subpanel-title">Final Outcome &amp; Refund Ledger Receipt</div>
+            <p id="inspFinalResponse" class="prose-box"></p>
+            <dl id="receiptDetails" class="kv-list receipt-kv"></dl>
+          </div>
+
+          <!-- Raw State Inspector -->
+          <details class="raw-details">
+            <summary class="raw-summary">Inspect Raw Checkpoint JSON</summary>
+            <pre id="rawJsonPre" class="raw-pre mono"></pre>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

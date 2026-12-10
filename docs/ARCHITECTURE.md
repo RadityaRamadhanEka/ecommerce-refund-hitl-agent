@@ -40,6 +40,7 @@ ecommerce-refund-hitl-agent/
 │   ├── schemas.py         # Pydantic v2 models (Triage, HITL Decision, REST DTOs)
 │   ├── service.py         # SupportAgentService orchestrating graph & SQLite index
 │   ├── store.py           # Companion SQLite ticket_index for queue/status queries
+│   ├── static/            # Operational HITL Console UI (index.html, styles.css, app.js)
 │   └── graph/
 │       ├── state.py       # TicketState TypedDict definition
 │       ├── tools.py       # Guardrails, deterministic risk evaluator, & SQLite refund ledger
@@ -128,11 +129,19 @@ Otherwise, `hitl_gate` routes directly to **`execute_and_reply`** (`AUTO_REFUNDE
 
 ---
 
-## 6. Phase Roadmap
+## 6. Phase 3 Design Decisions (Operational HITL Console at `/demo`)
+
+- **Same-Origin Serving:** FastAPI serves `app/static/index.html`, `styles.css`, and `app.js` directly from `/demo` and `/static` (with `/` redirecting to `/demo`), eliminating separate Node build pipelines or CORS friction.
+- **Zero-Slop Operational UI:** Designed with neutral architectural surfaces (`#FAFAFA` / `#FFFFFF`), `1px` hairline borders, `Inter` + `JetBrains Mono` (`tabular-nums`), semantic Emerald/Amber/Crimson badges, and live wiring to `/health`, `/api/v1/orders`, `/api/v1/tickets`, `/api/v1/tickets/pending`, `/decision`, and `/api/v1/refunds`.
+- **Live Graph Observability:** Displays the 4-node LangGraph execution trace (`completed`, `paused (interrupt)`, `bypassed`), DB order vs. customer claim mismatch highlights, risk triggers, and raw checkpoint JSON.
+
+---
+
+## 7. Phase Roadmap
 
 - [x] **Phase 0:** Repo bootstrap, Python 3.12 env, dual-provider LLM factory, Ollama Modelfile, & mock datasets
 - [x] **Phase 1:** LangGraph `TicketState`, 4 nodes, `interrupt()` + `Command(resume=...)`, `SqliteSaver`, & idempotency (`feat/langgraph-workflow`)
 - [x] **Phase 2:** FastAPI REST endpoints, SQLite pending-ticket index, & API tests (`feat/fastapi-endpoints`)
-- [ ] **Phase 3:** Operational HITL Console UI at `/demo` (`feat/hitl-ops-console`)
+- [x] **Phase 3:** Operational HITL Console UI at `/demo` (`feat/hitl-ops-console`)
 - [ ] **Phase 4:** Jupyter evaluation notebook (18–20 scenarios, 0% HITL FNR target) (`feat/eval-notebook`)
 - [ ] **Phase 5:** Portfolio README, demo recording guide, Dockerfile, & GitHub Actions CI (`docs/portfolio-packaging`)

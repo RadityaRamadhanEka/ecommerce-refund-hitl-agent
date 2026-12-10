@@ -7,7 +7,10 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
+from app.config import BASE_DIR
 from app.schemas import (
     DecisionRequest,
     HealthResponse,
@@ -59,8 +62,23 @@ def create_app(service: SupportAgentService | None = None) -> FastAPI:
     if service is not None:
         fastapi_app.state.service = service
 
+    static_dir = BASE_DIR / "app" / "static"
+    fastapi_app.mount(
+        "/static", StaticFiles(directory=str(static_dir)), name="static"
+    )
+
     def _get_service(request: Request) -> SupportAgentService:
         return request.app.state.service
+
+    @fastapi_app.get("/", include_in_schema=False)
+    def root_redirect() -> RedirectResponse:
+        """Redirect root URL to the Operational HITL Console."""
+        return RedirectResponse(url="/demo")
+
+    @fastapi_app.get("/demo", include_in_schema=False)
+    def demo_console() -> FileResponse:
+        """Serve the anti-slop Operational HITL Console."""
+        return FileResponse(static_dir / "index.html")
 
     @fastapi_app.get("/health", response_model=HealthResponse, tags=["System"])
     def health_check(request: Request) -> HealthResponse:

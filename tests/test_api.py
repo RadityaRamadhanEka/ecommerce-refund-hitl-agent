@@ -250,3 +250,32 @@ def test_api_persists_pending_ticket_across_app_restart(tmp_path: Path) -> None:
             assert rejected.json()["is_pending"] is False
     finally:
         svc2.close()
+
+
+def test_demo_console_and_static_assets(tmp_path: Path) -> None:
+    svc = _build_service(tmp_path / "api_demo.db", TriageOutput(category="FAQ"))
+    try:
+        with TestClient(create_app(svc)) as client:
+            root = client.get("/", follow_redirects=False)
+            assert root.status_code == 307
+            assert root.headers["location"] == "/demo"
+
+            demo = client.get("/demo")
+            assert demo.status_code == 200
+            assert "text/html" in demo.headers["content-type"]
+            assert "Refund HITL Ops Console" in demo.text
+            assert "/static/styles.css" in demo.text
+            assert "/static/app.js" in demo.text
+
+            css = client.get("/static/styles.css")
+            assert css.status_code == 200
+            assert "linear-gradient" not in css.text
+            assert "#6366f1" not in css.text.lower()
+
+            js = client.get("/static/app.js")
+            assert js.status_code == 200
+            assert "/api/v1/tickets" in js.text
+            assert "/decision" in js.text
+    finally:
+        svc.close()
+
